@@ -71,3 +71,7 @@ Canonical JSON Schema (2020-12): [`schema/report-v1.schema.json`](schema/report-
 ```sh
 sh scripts/check-ci-local.sh
 ```
+
+## License
+
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Releases up to `v1.0.2` stay under the MIT License.

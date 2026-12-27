@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
 ### Upgrade notes
 
 - The default `audience` is now the origin of `url`, such as `https://forseti.example`. Set `audience` when your tracker expects a value with a path or a trailing slash.
@@ -23,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The licence is Apache-2.0, with a `NOTICE` file. Releases up to `v1.0.2` stay under the MIT License.
 - `commondevops` is pinned to `v6.33.0` and `pydevops` to `4.1.0`. The quality job no longer has `actions: write`, and it fails on dead code and on undeclared dependencies.
 - `docs/guardrails` and `.github/scaffold` are `1.23.0`.
 - Every retry adds a random share of one second, and `Retry-After` also accepts a date.
