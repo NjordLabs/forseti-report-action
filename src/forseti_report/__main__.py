@@ -11,28 +11,17 @@ from pathlib import Path
 
 import httpx
 
-from forseti_report.client import (
-    AccessToken,
-    OidcRequest,
-    PostOptions,
-    ReportError,
-    escape_annotation,
-    fetch_oidc_token,
-    post_report,
-    single_line,
-    url_origin,
-)
-from forseti_report.payload import (
-    build_payload,
-    load_deviations,
-    normalize_guardrails_path,
-    resolve_gitlink,
-)
+from forseti_report.address import url_origin
+from forseti_report.client import AccessToken, PostOptions, post_report
+from forseti_report.deviations import load_deviations
+from forseti_report.oidc import OidcRequest, fetch_oidc_token
+from forseti_report.payload import build_payload, normalize_guardrails_path, resolve_gitlink
 from forseti_report.summary import (
     format_failure_summary,
     format_success_summary,
     write_step_summary,
 )
+from forseti_report.text import ReportError, escape_annotation, single_line
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""OIDC token acquisition and retrying HTTP ingest client."""
+"""Retrying HTTP ingest client."""
 
 from __future__ import annotations
 
@@ -6,42 +6,19 @@ import json
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC
-from email.utils import parsedate_to_datetime
 from secrets import SystemRandom
-from urllib.parse import SplitResult, urlencode, urlsplit, urlunsplit
 
 import httpx
+
+from forseti_report.address import normalize_ingest_url
+from forseti_report.retry_after import retry_after_seconds
+from forseti_report.text import ReportError, decode_json_object, single_line
 
 # Longest wait accepted from a Retry-After header, so a job cannot stall on it.
 MAX_RETRY_AFTER_SECONDS = 60.0
 
 # Longest part of a tracker answer that is repeated in a log line.
 MAX_REASON_CHARS = 300
-
-_INGEST_PATH = "/api/v1/reports"
-_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-
-_load_json: Callable[[str], object] = json.loads
-
-
-class ReportError(RuntimeError):
-    """Raised when OIDC token acquisition or report submission fails."""
-
-
-@dataclass(frozen=True)
-class OidcRequest:
-    """Parameters for requesting a GitHub Actions OIDC JWT.
-
-    Attributes:
-        request_url (str): ``ACTIONS_ID_TOKEN_REQUEST_URL`` endpoint.
-        request_token (str): ``ACTIONS_ID_TOKEN_REQUEST_TOKEN`` bearer token.
-        audience (str): Target ``aud`` claim for the OIDC token.
-    """
-
-    request_url: str
-    request_token: str
-    audience: str
 
 
 @dataclass(frozen=True)
@@ -111,137 +88,6 @@ class ReportResponse:
     findings_summary: dict[str, int]
 
 
-def escape_annotation(message: str) -> str:
-    """Escape a message for a GitHub Actions workflow command.
-
-    Args:
-        message (str): Raw message text.
-
-    Returns:
-        str: Text in which ``%``, CR, and LF cannot end or start a command.
-    """
-    return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-
-
-def single_line(text: str) -> str:
-    """Join a text to one line, so no part of it can start a workflow command.
-
-    Args:
-        text (str): Text that may come from a server.
-
-    Returns:
-        str: The words of the text with one space between them.
-    """
-    return " ".join(text.split())
-
-
-def _decode_json_object(raw: bytes) -> dict[str, object]:
-    if not raw:
-        return {}
-    try:
-        decoded = _load_json(raw.decode("utf-8"))
-    except ValueError:
-        return {}
-    if not isinstance(decoded, dict):
-        return {}
-    return {str(k): v for k, v in decoded.items()}
-
-
-def _split_url(url: str) -> SplitResult:
-    """Split a tracker URL, and refuse one that would send a token without TLS."""
-    parsed = urlsplit(url.strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        msg = f"invalid Forseti URL: {url!r}"
-        raise ReportError(msg)
-    if parsed.scheme == "http" and parsed.hostname not in _LOOPBACK_HOSTS:
-        msg = "the Forseti URL must use https (http is only for localhost, 127.0.0.1 and ::1)"
-        raise ReportError(msg)
-    return parsed
-
-
-def normalize_ingest_url(url: str) -> str:
-    """Normalize a base or endpoint URL to the Forseti ingest route.
-
-    Args:
-        url (str): Base Forseti URL or full ``/api/v1/reports`` URL.
-
-    Returns:
-        str: Normalized ingest endpoint URL.
-    """
-    parsed = _split_url(url)
-    path = parsed.path.rstrip("/")
-    if not path.endswith(_INGEST_PATH):
-        path = f"{path}{_INGEST_PATH}"
-    return urlunsplit(parsed._replace(path=path))
-
-
-def url_origin(url: str) -> str:
-    """Return ``scheme://host[:port]``, the default OIDC audience.
-
-    Args:
-        url (str): Base Forseti URL or full ``/api/v1/reports`` URL.
-
-    Returns:
-        str: Origin in lower case, without credentials, path, or query.
-    """
-    parsed = _split_url(url)
-    host = parsed.hostname or ""
-    if ":" in host:
-        host = f"[{host}]"
-    port = "" if parsed.port is None else f":{parsed.port}"
-    return f"{parsed.scheme}://{host}{port}"
-
-
-def fetch_oidc_token(
-    request: OidcRequest,
-    *,
-    timeout_seconds: float,
-    client: httpx.Client,
-    mask_writer: Callable[[str], None],
-) -> str:
-    """Request a GitHub Actions OIDC JWT and immediately emit ``::add-mask::``.
-
-    Args:
-        request (OidcRequest): OIDC endpoint, request bearer token, and target audience.
-        timeout_seconds (float): HTTP request timeout in seconds.
-        client (httpx.Client): Configured ``httpx.Client`` instance.
-        mask_writer (Callable[[str], None]): Callback that writes workflow commands to stdout.
-
-    Returns:
-        str: Signed OIDC JWT string.
-
-    Raises:
-        ReportError: If the token request fails or returns no token value.
-    """
-    sep = "&" if "?" in request.request_url else "?"
-    token_url = f"{request.request_url}{sep}{urlencode({'audience': request.audience})}"
-    try:
-        resp = client.get(
-            token_url,
-            headers={
-                "Authorization": f"bearer {request.request_token}",
-                "Accept": "application/json",
-            },
-            timeout=timeout_seconds,
-        )
-    except httpx.HTTPError as exc:
-        msg = f"OIDC token request failed: {exc.__class__.__name__}"
-        raise ReportError(msg) from exc
-
-    if resp.status_code != 200:
-        msg = f"OIDC token endpoint returned HTTP {resp.status_code}"
-        raise ReportError(msg)
-
-    body = _decode_json_object(resp.content)
-    token = body.get("value")
-    if not isinstance(token, str) or not token:
-        msg = "OIDC token endpoint response missing 'value'"
-        raise ReportError(msg)
-
-    mask_writer(f"::add-mask::{token}")
-    return token
-
-
 def _count(value: object) -> int | None:
     """Return a finding count, or ``None`` for a value that is not one."""
     if isinstance(value, bool):
@@ -255,7 +101,7 @@ def _count(value: object) -> int | None:
 
 def _parse_report_response(resp: httpx.Response) -> ReportResponse:
     """Read an accepted answer. The report is stored, so nothing here may fail."""
-    body = _decode_json_object(resp.content)
+    body = decode_json_object(resp.content)
     raw_summary = body.get("findings_summary")
     summary: dict[str, int] = {}
     if isinstance(raw_summary, dict):
@@ -271,25 +117,11 @@ def _parse_report_response(resp: httpx.Response) -> ReportResponse:
     )
 
 
-def _retry_after_seconds(header: str, now: float) -> float | None:
-    """Return the wait of a ``Retry-After`` header, or ``None`` when it is not valid."""
-    value = header.strip()
-    if value.isascii() and value.isdigit():
-        return float(value)
-    try:
-        moment = parsedate_to_datetime(value)
-    except ValueError:
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    return max(moment.timestamp() - now, 0.0)
-
-
 def _retry_delay(attempt: int, options: PostOptions, response: httpx.Response | None) -> float:
     """Return the backoff delay or a capped ``Retry-After`` value, plus jitter."""
     wait = options.base_delay_seconds * float(1 << attempt)
     if response is not None and "Retry-After" in response.headers:
-        asked = _retry_after_seconds(response.headers["Retry-After"], options.clock())
+        asked = retry_after_seconds(response.headers["Retry-After"], options.clock())
         if asked is not None:
             wait = min(asked, MAX_RETRY_AFTER_SECONDS)
     return wait + options.jitter() * options.base_delay_seconds
@@ -297,7 +129,7 @@ def _retry_delay(attempt: int, options: PostOptions, response: httpx.Response | 
 
 def _reason(resp: httpx.Response, secrets: tuple[str, ...]) -> str:
     """Return the problem code and detail of a refusal, on one line and without secrets."""
-    body = _decode_json_object(resp.content)
+    body = decode_json_object(resp.content)
     detail = body.get("detail") or body.get("title")
     if isinstance(detail, (dict, list)):
         detail = json.dumps(detail)

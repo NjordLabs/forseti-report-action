@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from forseti_report.client import ReportResponse, single_line
+from forseti_report.client import ReportResponse
+from forseti_report.text import single_line
 
 _MARKUP_RE = re.compile(r"([\\`*_\[\]|~])")
 

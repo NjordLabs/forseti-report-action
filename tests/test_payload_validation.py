@@ -9,7 +9,8 @@ import jsonschema
 import pytest
 import yaml
 
-from forseti_report.payload import build_payload, load_deviations, normalize_dates
+from forseti_report.deviations import load_deviations, normalize_dates
+from forseti_report.payload import build_payload
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schema/report-v1.schema.json"
 VALID: dict[str, object] = {
