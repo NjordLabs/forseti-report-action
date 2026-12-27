@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The release has a CycloneDX and an SPDX SBOM. It stops when the tag differs from the package version.
+- A monthly workflow measures the mutation score.
+- This repository reports its own guardrail deviations on a tag.
+
+### Changed
+
+- `commondevops` is pinned to `v6.33.0` and `pydevops` to `4.1.0`. The quality job no longer has `actions: write`, and it fails on dead code and on undeclared dependencies.
+- `docs/guardrails` and `.github/scaffold` are `1.23.0`.
+
 ### Fixed
 
 - The scheduled Scorecard workflow starts. GitHub rejected it, because the caller did not match the reusable workflow. The local checks now compare every caller with its pinned workflow.

@@ -1,0 +1,26 @@
+# Monthly mutation score of src/ (PY-TEST-005). It is not a pull request gate.
+name: Mutation
+
+on:
+  schedule:
+    - cron: "41 5 2 * *"
+  workflow_dispatch:
+
+# CI-002
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+# CI-025
+permissions: {}
+
+jobs:
+  mutation:
+    permissions:
+      contents: read
+    uses: pirlruc/pydevops/.github/workflows/python-mutation.yml@c062711dfefb96233b34f7ed4cd115f080213a96 # 4.1.0
+    with:
+      devops_repository: pirlruc/pydevops
+      devops_ref: c062711dfefb96233b34f7ed4cd115f080213a96
+      profile: .github/config/mutation-profile.yml
+      timeout_minutes: 30

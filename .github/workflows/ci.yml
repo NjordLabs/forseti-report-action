@@ -21,27 +21,28 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
-      actions: write
+      actions: read
       packages: read
       pull-requests: write
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@7fa606a1fea58cd82dd221a0befe37925bac22a5 # 3.11.4
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@c062711dfefb96233b34f7ed4cd115f080213a96 # 4.1.0
     with:
       strictness_level: High
       docstring_format: Google
       enable_dast: false
       typecheck_strict: true
+      vulture_deptry_gate: true
       uv_workspace: false
       installable_app: true
       working_directory: .
       python_version: "3.13"
       devops_repository: pirlruc/pydevops
-      devops_ref: 7fa606a1fea58cd82dd221a0befe37925bac22a5
+      devops_ref: c062711dfefb96233b34f7ed4cd115f080213a96
       app_install_command: uv sync --frozen --all-groups
 
   docs:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       blocking: true
       shell_scripts: scripts/*.sh
@@ -52,41 +53,46 @@ jobs:
         docs/issues.yml
         docs/guardrail-deviations.yml
         docs/issues-sync-targets.yml
+        .github/config/mutation-profile.yml
         .github/config/zizmor.yml
         .github/dependabot.yml
         .github/workflows/ci.yml
+        .github/workflows/guardrails-report.yml
+        .github/workflows/mutation.yml
         .github/workflows/release.yml
         .github/workflows/scorecard.yml
       run_link_lint: true
+      pinned_link_lint: true
       run_hygiene: true
       hygiene_owners: pirlruc,NjordLabs,NidavellirMetal
       hygiene_allowed_repos: pirlruc/forseti-report-action,pirlruc/forseti-api,pirlruc/forseti-web,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
-      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
+      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
 
   pins:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       pin_script: scripts/check-submodule-pins.sh
-      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
+      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
 
   secrets-sast:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       blocking: true
-      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
+      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
 
   suppressions:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
-      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
+      pinned_script: true
+      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
       blocking: true
 
   scaffold-verify:
@@ -94,10 +100,10 @@ jobs:
     permissions:
       contents: read
       issues: read
-    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       blocking: true
-      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
+      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
     secrets:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
@@ -106,7 +112,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       languages: python,actions
 
@@ -114,7 +120,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: pirlruc/commondevops/.github/workflows/common-dependency-review.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-dependency-review.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
 
   selftest:
     runs-on: ubuntu-24.04
@@ -161,12 +167,13 @@ jobs:
       - name: Verify received payloads via mock server
         run: |
           set -eu
-          curl -fsS -o /tmp/selftest-requests.json http://127.0.0.1:18080/requests
+          curl -fsS -o "${RUNNER_TEMP}/selftest-requests.json" http://127.0.0.1:18080/requests
           python3 -c '
           import json
+          import os
           from pathlib import Path
 
-          data = json.loads(Path("/tmp/selftest-requests.json").read_text(encoding="utf-8"))
+          data = json.loads((Path(os.environ["RUNNER_TEMP"]) / "selftest-requests.json").read_text(encoding="utf-8"))
           count = data["count"]
           assert count == 2, f"expected 2 payloads, got {count}"
           assert data["payloads"][0]["schema_version"] == 1, data["payloads"][0]
@@ -194,6 +201,6 @@ jobs:
       - dependency-review
       - selftest
     permissions: {}
-    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       results: ${{ toJSON(needs) }}

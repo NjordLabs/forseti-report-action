@@ -1,10 +1,10 @@
 # forseti-report-action
 
-GitHub composite action that reports a repository's `docs/guardrail-deviations.yml` to the Forseti guardrails tracker on tagged releases ([REL-PUB-007](https://github.com/pirlruc/guardrails/blob/1.21.0/release/guardrails.md#publish)).
+GitHub composite action that reports a repository's `docs/guardrail-deviations.yml` to the Forseti guardrails tracker on tagged releases ([REL-PUB-007](https://github.com/pirlruc/guardrails/blob/1.23.0/release/guardrails.md#publish)).
 
 ## Features
 
-- Authenticates using GitHub Actions OIDC (`id-token: write`) with no long-lived secrets ([CI-038](https://github.com/pirlruc/guardrails/blob/1.21.0/ci/guardrails.md)).
+- Authenticates using GitHub Actions OIDC (`id-token: write`) with no long-lived secrets ([CI-038](https://github.com/pirlruc/guardrails/blob/1.23.0/ci/guardrails.md)).
 - Reads the `docs/guardrails` gitlink via `git ls-tree HEAD` without checking out private submodules.
 - Retries HTTP 429, 5xx, and network errors with a new OIDC token per attempt.
 - Non-blocking by default (`fail-on-error: 'false'`): tracker outages emit a warning and do not fail a release.
@@ -12,7 +12,7 @@ GitHub composite action that reports a repository's `docs/guardrail-deviations.y
 
 ## Usage
 
-Pin by commit SHA ([CI-001](https://github.com/pirlruc/guardrails/blob/1.21.0/ci/guardrails.md)):
+Pin by commit SHA ([CI-001](https://github.com/pirlruc/guardrails/blob/1.23.0/ci/guardrails.md)):
 
 ```yaml
 permissions: {}

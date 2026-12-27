@@ -1,10 +1,11 @@
 # Signed GitHub Release on annotated semver tags (REL-PUB-001, SC-SIGN-001).
+# Pins (CI-018): common-release-sign takes its scripts from its own commit.
 name: release
 
 on:
   push:
     tags:
-      - "v[0-9]*.[0-9]*.[0-9]*"
+      - "v*"
 
 # CI-002
 concurrency:
@@ -15,32 +16,23 @@ concurrency:
 permissions: {}
 
 jobs:
-  prepare:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5 # CI-003
+  # REL-VER-003: the tag, the package version, and the reported generator agree.
+  preflight:
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Upload canonical payload schema for release signing
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-assets
-          path: schema/report-v1.schema.json
-          retention-days: 1 # CI-041
+    uses: pirlruc/commondevops/.github/workflows/common-version-preflight.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    with:
+      sources: pyproject.toml#project.version
 
   release-sign:
-    needs: [prepare]
+    needs: [preflight]
     permissions:
       contents: write
       id-token: write # CI-038: keyless cosign signing + provenance
       attestations: write
-    uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
+    uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
       tag: ${{ github.ref_name }}
-      release_artifact: release-assets
-      release_files: report-v1.schema.json
+      static_files: schema/report-v1.schema.json
+      generate_sbom: true
       sign: true
