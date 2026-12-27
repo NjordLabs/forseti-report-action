@@ -71,10 +71,13 @@ cc = json.loads(subprocess.check_output(["uv", "run", "radon", "cc", "-j", "src"
 bad_cc = [(p, b["name"], b["complexity"]) for p, bs in cc.items() for b in bs if b["complexity"] > 8]
 mi = json.loads(subprocess.check_output(["uv", "run", "radon", "mi", "-j", "src", "tests"], text=True))
 bad_mi = [(p, v["mi"]) for p, v in mi.items() if v["mi"] < 40.0]
-if bad_cc or bad_mi:
-    print("radon failures:", bad_cc, bad_mi, file=sys.stderr)
+blocks = [b["complexity"] for bs in cc.values() for b in bs]
+avg_cc = sum(blocks) / len(blocks)
+avg_mi = sum(v["mi"] for v in mi.values()) / len(mi)
+if bad_cc or bad_mi or avg_cc > 5.0 or avg_mi < 60.0:
+    print("radon failures:", bad_cc, bad_mi, avg_cc, avg_mi, file=sys.stderr)
     sys.exit(1)
-print("radon CC<=8 and MI>=40 passed for src and tests")
+print(f"radon passed for src and tests: average CC {avg_cc:.2f}, average MI {avg_mi:.2f}")
 '
 
 echo "==> bandit"

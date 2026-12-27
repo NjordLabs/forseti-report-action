@@ -6,7 +6,7 @@ from pathlib import Path
 
 from forseti_report import __version__
 from forseti_report.__main__ import RuntimeDeps, run_report
-from forseti_report.client import escape_annotation
+from forseti_report.text import escape_annotation
 
 ROOT = Path(__file__).resolve().parents[1]
 

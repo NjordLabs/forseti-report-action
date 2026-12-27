@@ -5,7 +5,8 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
-from forseti_report.payload import normalize_dates, parse_git_ls_tree, resolve_gitlink
+from forseti_report.deviations import normalize_dates
+from forseti_report.payload import parse_git_ls_tree, resolve_gitlink
 
 
 def test_normalize_dates_handles_nested_datetime() -> None:
