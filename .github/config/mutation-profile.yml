@@ -1,0 +1,4 @@
+# The mutation job cannot read docs/guardrails, because that submodule is private
+# (pirlruc/pydevops#411). scripts/check-ci-local.sh fails when this value differs from
+# docs/guardrails/python/profile.thresholds.yml.
+mutation_score_min: 70 # PY-TEST-005

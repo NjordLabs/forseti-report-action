@@ -22,6 +22,8 @@ while [ "$#" -gt 0 ]; do
 done
 
 cd "${ROOT}"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "${TMP_DIR}"' EXIT
 
 echo "==> uv sync"
 uv sync --frozen --all-groups
@@ -30,14 +32,14 @@ echo "==> pytest (95% branch floor)"
 uv run pytest
 
 echo "==> mypy --strict + any-exprs density"
-rm -rf /tmp/fra-mypy-any
 uv run mypy . \
 	--exclude '(\.devops|\.venv|docs/guardrails|\.github/scaffold)' \
 	--strict --show-error-codes \
-	--any-exprs-report /tmp/fra-mypy-any
-uv run python -c '
+	--any-exprs-report "${TMP_DIR}"
+MYPY_ANY_DIR="${TMP_DIR}" uv run python -c '
+import os
 from pathlib import Path
-lines = Path("/tmp/fra-mypy-any/any-exprs.txt").read_text(encoding="utf-8").splitlines()
+lines = (Path(os.environ["MYPY_ANY_DIR"]) / "any-exprs.txt").read_text(encoding="utf-8").splitlines()
 total = [ln for ln in lines if ln.strip().startswith("Total")]
 assert total, lines
 parts = total[-1].split()
@@ -54,7 +56,7 @@ assert density < 1.0, f"Any expression density >= 1.0/1K SLOC: {density:.3f}\n" 
 
 echo "==> ruff check + format"
 uv run ruff check src tests scripts/lint-doc-links.py scripts/validate-yaml.py
-uv run ruff format --check src tests
+uv run ruff format --check src tests scripts/lint-doc-links.py scripts/validate-yaml.py
 
 echo "==> pydoclint"
 uv run pydoclint --style=google src tests
@@ -79,13 +81,30 @@ echo "==> bandit"
 uv run bandit -c pyproject.toml -q -r src
 
 echo "==> pylint"
-uv run pylint src tests
+uv run pylint . --ignore=".devops,build,.gradle,.venv,.github" --ignore-paths="^(\./)?(scripts|docs|mutants)/.*"
+
+echo "==> vulture + deptry (PY-QUAL-003)"
+uv run vulture . --exclude .venv,.github,docs/guardrails,build,dist,mutants
+uv run deptry .
 
 echo "==> pip-audit"
 uv run pip-audit
 
 echo "==> submodule pins"
 sh scripts/check-submodule-pins.sh
+
+echo "==> mutation floor matches the pinned profile (PY-TEST-005)"
+floor="$(sed -n 's/^mutation_score_min: *\([0-9]*\).*/\1/p' docs/guardrails/python/profile.thresholds.yml)"
+used="$(sed -n 's/^mutation_score_min: *\([0-9]*\).*/\1/p' .github/config/mutation-profile.yml)"
+if [ -z "${floor}" ] || [ "${floor}" != "${used}" ]; then
+	echo "error: mutation floor ${used:-missing} differs from the profile ${floor:-missing}" >&2
+	exit 1
+fi
+
+echo "==> release tag format, Dependabot entries, guardrails packs"
+sh .github/scaffold/scripts/check-tag-format.sh .
+python3 .github/scaffold/scripts/check-dependabot-from.py .
+python3 .github/scaffold/scripts/check-guardrails-packs.py --root .
 
 echo "==> shfmt"
 if command -v shfmt >/dev/null 2>&1; then
@@ -109,7 +128,10 @@ uv run python scripts/validate-yaml.py --root "${ROOT}" \
 	docs/issues-sync-targets.yml \
 	.github/config/zizmor.yml \
 	.github/dependabot.yml \
+	.github/config/mutation-profile.yml \
 	.github/workflows/ci.yml \
+	.github/workflows/guardrails-report.yml \
+	.github/workflows/mutation.yml \
 	.github/workflows/release.yml \
 	.github/workflows/scorecard.yml
 

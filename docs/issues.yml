@@ -1,7 +1,7 @@
 # Authored backlog for forseti-report-action.
 #
 # Schema: https://github.com/pirlruc/github-scaffold/blob/main/docs/issues-schema.md
-# Methodology: https://github.com/pirlruc/methodologies/tree/1.17.0/github-issue-adr
+# Methodology: https://github.com/pirlruc/methodologies/tree/1.19.0/github-issue-adr
 #
 # `id` values are permanent: issues are matched by the [ID] in their title.
 
@@ -192,3 +192,155 @@ milestones:
             guardrail_refs:
               - CI-008
               - CI-034
+
+      - id: PYDEVOPS-001
+        status: done
+        title: Pin pydevops 4.1.0 and use its new gates
+        decision: >-
+          In the context of the CI and release workflows, facing pins on older
+          pydevops releases, we decided to re-pin every pydevops call to 4.1.0,
+          to achieve one tagged pin with the stricter coverage and mutation
+          gates, accepting fixes in this repository where a stricter gate turns
+          red.
+        overview:
+          problem: >-
+            ci.yml pinned pydevops 3.11.4. Later releases make python-quality
+            stricter and no longer need actions write.
+          goal: >-
+            Every pydevops call pins the 4.1.0 commit, the quality job is green,
+            and each new gate runs or has a recorded reason why it does not.
+        acceptance_criteria:
+          - Every pydevops uses pins c062711dfefb96233b34f7ed4cd115f080213a96 with the comment 4.1.0
+          - The quality job is green, and no gate is lowered or suppressed (CI-067)
+          - No pydevops caller job grants actions write (CI-025)
+        guardrail_refs:
+          - CI-025
+          - CI-058
+          - CI-067
+          - PY-TEST-002
+          - PY-TEST-005
+        tasks:
+          - id: PYDEVOPS-001-T1
+            status: done
+            title: Re-pin the pydevops calls to 4.1.0
+            instructions:
+              files:
+                - .github/workflows/ci.yml
+            verification:
+              - Every pydevops ref in .github/workflows is the 4.1.0 commit
+              - The quality job is green on the pull request
+            guardrail_refs:
+              - CI-025
+              - CI-058
+          - id: PYDEVOPS-001-T2
+            status: done
+            title: Turn on the new gates that apply
+            instructions:
+              files:
+                - .github/workflows/ci.yml
+                - .github/workflows/mutation.yml
+                - pyproject.toml
+            verification:
+              - vulture_deptry_gate is on, and python-mutation.yml runs each month
+              - hypothesis_profile is off, because no test uses Hypothesis
+            guardrail_refs:
+              - PY-QUAL-003
+              - PY-TEST-004
+              - PY-TEST-005
+
+      - id: FRA-ACTION-004
+        status: open
+        title: Harden input, output, and transport, and relicense (v1.1.0)
+        decision: >-
+          In the context of an action that runs in the release job of every
+          consumer, facing failures that the fail-on-error input does not
+          cover and reports that are rejected without a reason, we decided to
+          check the report and the address locally, to pass every failure
+          through one path, and to keep the hash-locked uv environment, to
+          achieve a report that never breaks a release by accident, accepting
+          that the environment is still downloaded at run time.
+        overview:
+          problem: >-
+            A download failure of the environment fails the release job even
+            with fail-on-error false. Invalid YAML, an odd response, or a
+            trailing slash in the path lose the report. The default audience
+            changes with the spelling of the URL.
+          goal: >-
+            Ship v1.1.0 with one failure path, local validation, optional
+            Cloudflare Access headers, and the Apache-2.0 licence.
+        acceptance_criteria:
+          - Each fix has a test that fails before the change
+          - A failed environment setup respects fail-on-error
+          - The Access secret is masked and is in no log, summary, or error
+          - Inputs that are not set leave the request as it was in v1.0.2
+          - The v1.1.0 release run is green, and its assets are signed
+        guardrail_refs:
+          - CI-008
+          - CI-067
+          - PY-TEST-001
+          - PY-TEST-002
+          - PY-SEC-008
+          - REL-PUB-007
+          - REL-VER-003
+          - SC-SBOM-001
+          - SC-SIGN-001
+        tasks:
+          - id: FRA-ACTION-004-T1
+            status: done
+            title: Move to guardrails 1.23.0, scaffold 1.23.0, and commondevops v6.33.0
+            instructions:
+              files:
+                - .github/workflows/ci.yml
+                - .github/workflows/release.yml
+                - .github/workflows/guardrails-report.yml
+                - scripts/check-ci-local.sh
+            verification:
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - CI-008
+              - CI-034
+              - REL-VER-003
+              - REL-VER-004
+              - SC-SBOM-001
+          - id: FRA-ACTION-004-T2
+            status: open
+            title: Fix the failure path, the audience, the parsing, and the summary
+            instructions:
+              files:
+                - action.yml
+                - src/forseti_report/__main__.py
+                - src/forseti_report/client.py
+                - src/forseti_report/payload.py
+                - src/forseti_report/summary.py
+            verification:
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - PY-TEST-001
+              - PY-TEST-002
+          - id: FRA-ACTION-004-T3
+            status: open
+            title: Add the optional Cloudflare Access service token inputs
+            instructions:
+              files:
+                - action.yml
+                - src/forseti_report/client.py
+                - README.md
+            verification:
+              - Tests cover both inputs, one input, and no input
+              - No captured output contains the secret
+            guardrail_refs:
+              - PY-SEC-008
+              - PY-TEST-001
+          - id: FRA-ACTION-004-T4
+            status: open
+            title: Relicense to Apache-2.0 and add NOTICE
+            instructions:
+              files:
+                - LICENSE
+                - NOTICE
+                - README.md
+                - pyproject.toml
+            verification:
+              - The LICENSE text equals the published Apache-2.0 text
+            guardrail_refs:
+              - SC-LIC-004

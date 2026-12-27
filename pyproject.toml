@@ -18,8 +18,10 @@ dependencies = [
 dev = [
   "bandit[toml]==1.9.4",
   "coverage[toml]>=7.13.5",
+  "deptry>=0.24",
   "interrogate>=1.7.0",
   "jsonschema>=4.23.0",
+  "mutmut==3.10.0",
   "mypy>=1.20.2",
   "pip-audit>=2.9",
   "pydoclint>=0.6.0",
@@ -30,6 +32,7 @@ dev = [
   "ruff==0.17.6",
   "types-PyYAML>=6.0.12",
   "types-jsonschema>=4.23.0",
+  "vulture==2.16",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -46,6 +49,20 @@ paths = ["src/forseti_report"]
 
 [tool.bandit]
 exclude_dirs = [".venv", "build", "dist", "tests", "scripts", "docs", ".github"]
+
+[tool.vulture]
+min_confidence = 60
+# http.server calls the handlers by name and reads close_connection.
+ignore_names = ["do_GET", "do_POST", "log_message", "close_connection"]
+
+[tool.deptry]
+known_first_party = ["forseti_report"]
+extend_exclude = ["scripts", "docs", "\\.github", "\\.devops"]
+
+[tool.mutmut]
+source_paths = ["src"]
+pytest_add_cli_args = ["-p", "no:cov", "-o", "addopts="]
+also_copy = ["action.yml", "schema", "tests"]
 
 [tool.mypy]
 python_version = "3.13"
@@ -79,6 +96,7 @@ show_missing = true
 max-line-length = 100
 
 [tool.pylint.main]
+recursive = true
 ignore = [".venv", "build", "dist", "scripts"]
 py-version = "3.13"
 source-roots = ["src", "."]
