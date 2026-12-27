@@ -8,7 +8,8 @@ import jsonschema
 import pytest
 import yaml
 
-from forseti_report.payload import EMPTY_SHA256, build_payload, load_deviations
+from forseti_report.deviations import EMPTY_SHA256, load_deviations
+from forseti_report.payload import build_payload
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = REPO_ROOT / "schema/report-v1.schema.json"

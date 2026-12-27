@@ -1,82 +1,27 @@
-"""Payload construction, YAML loading, and guardrails gitlink resolution."""
+"""Payload construction and guardrails gitlink resolution."""
 
 from __future__ import annotations
 
-import datetime as dt
-import hashlib
 import re
 from collections.abc import Callable
 from pathlib import Path
 
-import yaml
-
 from forseti_report import __version__
 
+DEFAULT_GUARDRAILS_PATH = "docs/guardrails"
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
-EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
 
-def normalize_dates(value: object) -> object:
-    """Recursively convert ``datetime.date`` and ``datetime.datetime`` to ISO strings.
-
-    Args:
-        value (object): Parsed YAML scalar, mapping, or sequence.
-
-    Returns:
-        object: Value with all date/datetime objects converted to ISO-8601 strings.
-    """
-    if isinstance(value, (dt.date, dt.datetime)):
-        return value.isoformat()
-    if isinstance(value, dict):
-        return {str(k): normalize_dates(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [normalize_dates(v) for v in value]
-    return value
-
-
-def _extract_deviation_entries(parsed: object, path: Path) -> list[dict[str, object]]:
-    if parsed is None:
-        return []
-    if not isinstance(parsed, dict):
-        msg = f"{path}: expected a YAML mapping"
-        raise ValueError(msg)
-
-    entries = parsed.get("deviations")
-    if entries is None:
-        return []
-    if not isinstance(entries, list):
-        msg = f"{path}: expected 'deviations' to be a list"
-        raise ValueError(msg)
-
-    normalized: list[dict[str, object]] = []
-    for entry in entries:
-        item = normalize_dates(entry)
-        if not isinstance(item, dict):
-            msg = f"{path}: every deviation entry must be a mapping"
-            raise ValueError(msg)
-        normalized.append({str(k): v for k, v in item.items()})
-    return normalized
-
-
-def load_deviations(path: Path) -> tuple[list[dict[str, object]], str]:
-    """Load deviations from a YAML file and return normalized entries and SHA-256.
-
-    A missing file is valid and returns an empty deviation list with the SHA-256
-    of empty bytes, because reporting zero deviations is meaningful state.
+def normalize_guardrails_path(path: str) -> str:
+    """Remove trailing slashes from the submodule path.
 
     Args:
-        path (Path): Path to ``docs/guardrail-deviations.yml``.
+        path (str): Value of the ``guardrails-path`` input.
 
     Returns:
-        tuple[list[dict[str, object]], str]: Tuple of ``(deviations, sha256_hex)``.
+        str: The path, or ``docs/guardrails`` when nothing is left.
     """
-    if not path.exists():
-        return [], EMPTY_SHA256
-
-    raw_bytes = path.read_bytes()
-    digest = hashlib.sha256(raw_bytes).hexdigest()
-    parsed: object = yaml.safe_load(raw_bytes.decode("utf-8"))
-    return _extract_deviation_entries(parsed, path), digest
+    return path.strip().rstrip("/") or DEFAULT_GUARDRAILS_PATH
 
 
 def parse_git_ls_tree(output: str) -> str | None:

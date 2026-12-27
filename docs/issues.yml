@@ -249,7 +249,7 @@ milestones:
               - PY-TEST-005
 
       - id: FRA-ACTION-004
-        status: open
+        status: done
         title: Harden input, output, and transport, and relicense (v1.1.0)
         decision: >-
           In the context of an action that runs in the release job of every
@@ -303,7 +303,7 @@ milestones:
               - REL-VER-004
               - SC-SBOM-001
           - id: FRA-ACTION-004-T2
-            status: open
+            status: done
             title: Fix the failure path, the audience, the parsing, and the summary
             instructions:
               files:
@@ -318,7 +318,7 @@ milestones:
               - PY-TEST-001
               - PY-TEST-002
           - id: FRA-ACTION-004-T3
-            status: open
+            status: done
             title: Add the optional Cloudflare Access service token inputs
             instructions:
               files:
@@ -332,7 +332,7 @@ milestones:
               - PY-SEC-008
               - PY-TEST-001
           - id: FRA-ACTION-004-T4
-            status: open
+            status: done
             title: Relicense to Apache-2.0 and add NOTICE
             instructions:
               files:

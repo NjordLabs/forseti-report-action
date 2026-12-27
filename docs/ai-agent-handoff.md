@@ -29,7 +29,7 @@ Public composite GitHub Action (`pirlruc/forseti-report-action`) that reports a 
 | `FRA-ACTION-002` (`v1.0.1`) | code done (PR #10, `7958039`); release run 49632480712 failed, so the release has no signed assets |
 | `FRA-ACTION-003` (`v1.0.2`) | done, signed release |
 | `PYDEVOPS-001` | done |
-| `FRA-ACTION-004` (`v1.1.0`) | in progress |
+| `FRA-ACTION-004` (`v1.1.0`) | code done; tag pushed after merge |
 
 ## Verification
 
@@ -46,6 +46,8 @@ sh scripts/check-ci-local.sh
 - `vulture` and `deptry` read their settings from `pyproject.toml`. CI passes `.` as the path.
 - Release by pushing an annotated tag only. `common-release-sign.yml` creates the GitHub Release and fails if one exists.
 - The tracker accepts each OIDC token once. Mint a new token for every attempt.
+- `src/` cannot import `subprocess`: the quality job allows no bandit finding. `action.yml` runs `git ls-tree` and passes the commit on.
+- The runtime keeps the hash-locked `uv` environment. The deviations file needs a YAML parser, and Python has none in its standard library.
 - `json.loads` is typed through `Callable[[str], object]` to stay under the `pydevops` Any-density gate.
 
 ## Suggested next work

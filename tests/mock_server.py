@@ -20,6 +20,7 @@ class MockForsetiState:
         self.faults: list[str] = []
         self.seen_hashes: set[str] = set()
         self.received_payloads: list[dict[str, object]] = []
+        self.access_ids: list[str] = []
 
 
 class _MockHandler(BaseHTTPRequestHandler):
@@ -65,6 +66,7 @@ class _MockHandler(BaseHTTPRequestHandler):
                 {
                     "count": len(self.state.received_payloads),
                     "payloads": self.state.received_payloads,
+                    "access_ids": self.state.access_ids,
                 },
             )
             return
@@ -92,6 +94,10 @@ class _MockHandler(BaseHTTPRequestHandler):
             self._send_json(429, {"error": "rate_limited"})
             return
         self.state.received_payloads.append(payload)
+        has_secret = bool(self.headers.get("CF-Access-Client-Secret"))
+        self.state.access_ids.append(
+            self.headers.get("CF-Access-Client-Id", "") if has_secret else ""
+        )
         digest = str(payload.get("deviations_file_sha256", ""))
         code = 200 if digest in self.state.seen_hashes else 201
         self.state.seen_hashes.add(digest)

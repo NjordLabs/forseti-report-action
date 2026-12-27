@@ -163,6 +163,9 @@ jobs:
         with:
           url: http://127.0.0.1:18080
           fail-on-error: "true"
+          guardrails-path: docs/guardrails/
+          cf_access_client_id: selftest-id.access
+          cf_access_client_secret: selftest-value
 
       - name: Verify received payloads via mock server
         run: |
@@ -178,6 +181,9 @@ jobs:
           assert count == 2, f"expected 2 payloads, got {count}"
           assert data["payloads"][0]["schema_version"] == 1, data["payloads"][0]
           assert data["payloads"][1]["schema_version"] == 1, data["payloads"][1]
+          assert data["payloads"][0]["guardrails"] == data["payloads"][1]["guardrails"], data
+          assert data["payloads"][0]["guardrails"]["commit"], data["payloads"][0]
+          assert data["access_ids"] == ["", "selftest-id.access"], data["access_ids"]
           print("Verified 2 accepted payloads with schema_version=1")
           '
 
