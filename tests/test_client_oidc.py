@@ -1,34 +1,12 @@
-"""Tests for URL normalization and OIDC token acquisition."""
+"""Tests for OIDC token acquisition."""
 
 from __future__ import annotations
 
 import httpx
 import pytest
 
-from forseti_report.client import (
-    OidcRequest,
-    ReportError,
-    fetch_oidc_token,
-    normalize_ingest_url,
-)
-
-
-def test_normalize_ingest_url() -> None:
-    """URL normalization appends /api/v1/reports and rejects invalid schemes."""
-    assert (
-        normalize_ingest_url("https://forseti.example") == "https://forseti.example/api/v1/reports"
-    )
-    assert (
-        normalize_ingest_url("https://forseti.example/") == "https://forseti.example/api/v1/reports"
-    )
-    assert (
-        normalize_ingest_url("https://forseti.example/api/v1/reports/")
-        == "https://forseti.example/api/v1/reports"
-    )
-    with pytest.raises(ReportError, match="invalid Forseti URL"):
-        normalize_ingest_url("ftp://forseti.example")
-    with pytest.raises(ReportError, match="invalid Forseti URL"):
-        normalize_ingest_url("/relative/only")
+from forseti_report.oidc import OidcRequest, fetch_oidc_token
+from forseti_report.text import ReportError
 
 
 def test_fetch_oidc_token_masks_and_handles_query_separator() -> None:

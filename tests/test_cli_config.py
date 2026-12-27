@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from forseti_report.__main__ import RuntimeDeps, config_from_env, run_report
-from forseti_report.client import ReportError
+from forseti_report.text import ReportError
 
 
 def test_config_from_env_validation(tmp_path: Path) -> None:

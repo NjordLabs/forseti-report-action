@@ -303,7 +303,7 @@ milestones:
               - REL-VER-004
               - SC-SBOM-001
           - id: FRA-ACTION-004-T2
-            status: open
+            status: done
             title: Fix the failure path, the audience, the parsing, and the summary
             instructions:
               files:
@@ -318,7 +318,7 @@ milestones:
               - PY-TEST-001
               - PY-TEST-002
           - id: FRA-ACTION-004-T3
-            status: open
+            status: done
             title: Add the optional Cloudflare Access service token inputs
             instructions:
               files:

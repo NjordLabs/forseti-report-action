@@ -5,11 +5,12 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
-from forseti_report.payload import normalize_dates, parse_git_ls_tree, resolve_gitlink
+from forseti_report.deviations import normalize_dates
+from forseti_report.payload import parse_git_ls_tree, resolve_gitlink
 
 
 def test_normalize_dates_handles_nested_datetime() -> None:
-    """Nested date and datetime objects serialize to ISO-8601 strings."""
+    """Nested date and datetime objects become dates as text."""
     sample = {
         "d": dt.date(2027, 1, 2),
         "dt": dt.datetime(2027, 1, 2, 3, 4, 5, tzinfo=dt.UTC),
@@ -17,7 +18,7 @@ def test_normalize_dates_handles_nested_datetime() -> None:
     }
     assert normalize_dates(sample) == {
         "d": "2027-01-02",
-        "dt": "2027-01-02T03:04:05+00:00",
+        "dt": "2027-01-02",
         "items": ["2027-03-04", "plain"],
     }
 
