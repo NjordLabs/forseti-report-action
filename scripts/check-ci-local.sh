@@ -81,7 +81,7 @@ echo "==> bandit"
 uv run bandit -c pyproject.toml -q -r src
 
 echo "==> pylint"
-uv run pylint src tests
+uv run pylint . --ignore=".devops,build,.gradle,.venv,.github" --ignore-paths="^(\./)?(scripts|docs|mutants)/.*"
 
 echo "==> vulture + deptry (PY-QUAL-003)"
 uv run vulture . --exclude .venv,.github,docs/guardrails,build,dist,mutants

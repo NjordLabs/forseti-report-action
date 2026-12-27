@@ -57,7 +57,7 @@ ignore_names = ["do_GET", "do_POST", "log_message", "close_connection"]
 
 [tool.deptry]
 known_first_party = ["forseti_report"]
-extend_exclude = ["scripts", "docs", "\\.github"]
+extend_exclude = ["scripts", "docs", "\\.github", "\\.devops"]
 
 [tool.mutmut]
 source_paths = ["src"]
@@ -96,6 +96,7 @@ show_missing = true
 max-line-length = 100
 
 [tool.pylint.main]
+recursive = true
 ignore = [".venv", "build", "dist", "scripts"]
 py-version = "3.13"
 source-roots = ["src", "."]
