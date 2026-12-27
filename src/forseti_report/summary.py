@@ -2,9 +2,24 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from forseti_report.client import ReportResponse
+from forseti_report.client import ReportResponse, single_line
+
+_MARKUP_RE = re.compile(r"([\\`*_\[\]|~])")
+
+
+def _code(value: object) -> str:
+    """Return a value as inline code that cannot leave its table cell."""
+    text = single_line(str(value)).replace("`", "'").replace("|", "\\|")
+    return f"`{text or 'n/a'}`"
+
+
+def _text(value: str) -> str:
+    """Return a value as plain Markdown text on one line."""
+    escaped = _MARKUP_RE.sub(r"\\\1", single_line(value))
+    return escaped.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def format_success_summary(response: ReportResponse, deviation_count: int) -> str:
@@ -18,7 +33,7 @@ def format_success_summary(response: ReportResponse, deviation_count: int) -> st
         str: Markdown string suitable for appending to ``$GITHUB_STEP_SUMMARY``.
     """
     findings_text = (
-        ", ".join(f"`{k}`: {v}" for k, v in sorted(response.findings_summary.items()))
+        ", ".join(f"{_code(k)}: {v}" for k, v in sorted(response.findings_summary.items()))
         if response.findings_summary
         else "none"
     )
@@ -27,10 +42,10 @@ def format_success_summary(response: ReportResponse, deviation_count: int) -> st
         "",
         "| Field | Value |",
         "|-------|-------|",
-        f"| HTTP status | `{response.status_code}` |",
-        f"| Status | `{response.status}` |",
-        f"| Report ID | `{response.report_id or 'n/a'}` |",
-        f"| Deviations reported | `{deviation_count}` |",
+        f"| HTTP status | {_code(response.status_code)} |",
+        f"| Status | {_code(response.status)} |",
+        f"| Report ID | {_code(response.report_id)} |",
+        f"| Deviations reported | {_code(deviation_count)} |",
         f"| Findings | {findings_text} |",
         "",
     ]
@@ -49,7 +64,7 @@ def format_failure_summary(message: str) -> str:
     lines = [
         "### Forseti Guardrails Report",
         "",
-        f"> Warning: deviation report did not complete ({message}).",
+        f"> Warning: deviation report did not complete ({_text(message)}).",
         "",
     ]
     return "\n".join(lines)

@@ -3,10 +3,10 @@ description: "Report docs/guardrail-deviations.yml to the Forseti guardrails tra
 
 inputs:
   url:
-    description: "Forseti ingest URL (base URL or full /api/v1/reports endpoint)."
+    description: "Forseti URL (base URL or full /api/v1/reports endpoint). It must use https, except on localhost."
     required: true
   audience:
-    description: "OIDC audience claim (defaults to url when empty)."
+    description: "OIDC audience claim. Empty uses the origin of url, for example https://forseti.example."
     required: false
     default: ""
   deviations-file:
@@ -25,6 +25,14 @@ inputs:
     description: "HTTP request timeout in seconds."
     required: false
     default: "20"
+  cf_access_client_id:
+    description: "Client ID of a Cloudflare Access service token. It is sent only when cf_access_client_secret is also set."
+    required: false
+    default: ""
+  cf_access_client_secret:
+    description: "Client secret of a Cloudflare Access service token. Pass it from a secret. It is masked in the log."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -38,7 +46,7 @@ runs:
         set -euo pipefail
         if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
           msg="Forseti report skipped: ACTIONS_ID_TOKEN_REQUEST_URL or ACTIONS_ID_TOKEN_REQUEST_TOKEN is unset (grant id-token: write on this job)."
-          if [ "${INPUT_FAIL_ON_ERROR}" = "true" ]; then
+          if [ "${INPUT_FAIL_ON_ERROR,,}" = "true" ]; then
             echo "::error::${msg}"
             exit 1
           fi
@@ -46,8 +54,11 @@ runs:
           echo "skip=true" >> "${GITHUB_OUTPUT}"
         fi
 
+    # A failed download must not fail the job by itself. The last step decides.
     - name: Set up uv
+      id: uv
       if: steps.oidc.outputs.skip != 'true'
+      continue-on-error: true
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         python-version: "3.13"
@@ -56,14 +67,32 @@ runs:
       if: steps.oidc.outputs.skip != 'true'
       shell: bash
       env:
+        UV_OUTCOME: ${{ steps.uv.outcome }}
         FORSETI_INPUT_URL: ${{ inputs.url }}
         FORSETI_INPUT_AUDIENCE: ${{ inputs.audience }}
         FORSETI_INPUT_DEVIATIONS_FILE: ${{ inputs.deviations-file }}
         FORSETI_INPUT_GUARDRAILS_PATH: ${{ inputs.guardrails-path }}
         FORSETI_INPUT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
         FORSETI_INPUT_TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+        FORSETI_INPUT_CF_ACCESS_CLIENT_ID: ${{ inputs.cf_access_client_id }}
+        FORSETI_INPUT_CF_ACCESS_CLIENT_SECRET: ${{ inputs.cf_access_client_secret }}
       run: |
         set -euo pipefail
+        bootstrap_failed() {
+          msg="Forseti report failed: $1"
+          if [ "${FORSETI_INPUT_FAIL_ON_ERROR,,}" = "true" ]; then
+            echo "::error::${msg}"
+            exit 1
+          fi
+          echo "::warning::${msg} (non-blocking)"
+          exit 0
+        }
+        if [ "${UV_OUTCOME}" != "success" ]; then
+          bootstrap_failed "uv could not be installed"
+        fi
+        if ! uv sync --frozen --no-dev --project "${GITHUB_ACTION_PATH}"; then
+          bootstrap_failed "the Python environment could not be installed"
+        fi
         guardrails_commit=""
         if tree_line="$(git ls-tree HEAD -- "${FORSETI_INPUT_GUARDRAILS_PATH}" 2>/dev/null || true)"; then
           if [ -n "${tree_line}" ]; then
@@ -71,4 +100,4 @@ runs:
           fi
         fi
         export FORSETI_GUARDRAILS_COMMIT="${guardrails_commit}"
-        uv run --frozen --no-dev --project "${GITHUB_ACTION_PATH}" python -m forseti_report
+        uv run --no-sync --project "${GITHUB_ACTION_PATH}" python -m forseti_report

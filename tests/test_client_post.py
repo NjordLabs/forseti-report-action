@@ -39,7 +39,7 @@ def test_post_report_retries_5xx_and_network_then_succeeds() -> None:
             token_provider=lambda: "tok",
             payload={"schema_version": 1},
             client=client,
-            options=PostOptions(timeout_seconds=5.0, sleeper=delays.append),
+            options=PostOptions(timeout_seconds=5.0, sleeper=delays.append, jitter=lambda: 0.0),
         )
 
     assert attempts == 3

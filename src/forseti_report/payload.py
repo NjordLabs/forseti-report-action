@@ -12,26 +12,104 @@ import yaml
 
 from forseti_report import __version__
 
+DEFAULT_GUARDRAILS_PATH = "docs/guardrails"
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
+# The deviation fields of schema/report-v1.schema.json. A test compares both.
+_ID_RE = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{3}")
+_REQUIRED_FIELDS = ("id", "why", "owner", "epic", "review")
+_TEXT_FIELDS = (*_REQUIRED_FIELDS, "key", "approved_by", "details")
+_VALUE_FIELDS = ("org_default", "repo_value")
+
 
 def normalize_dates(value: object) -> object:
-    """Recursively convert ``datetime.date`` and ``datetime.datetime`` to ISO strings.
+    """Recursively convert YAML dates and timestamps to ``YYYY-MM-DD`` strings.
 
     Args:
         value (object): Parsed YAML scalar, mapping, or sequence.
 
     Returns:
-        object: Value with all date/datetime objects converted to ISO-8601 strings.
+        object: Value in which every date is text. The report has no field with a time.
     """
-    if isinstance(value, (dt.date, dt.datetime)):
+    if isinstance(value, dt.datetime):
+        return value.date().isoformat()
+    if isinstance(value, dt.date):
         return value.isoformat()
     if isinstance(value, dict):
         return {str(k): normalize_dates(v) for k, v in value.items()}
     if isinstance(value, list):
         return [normalize_dates(v) for v in value]
     return value
+
+
+def _is_iso_date(text: str) -> bool:
+    try:
+        return dt.date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
+
+
+def _is_scalar_or_text_list(value: object) -> bool:
+    if isinstance(value, list):
+        return all(isinstance(item, str) for item in value)
+    return isinstance(value, (str, int, float))
+
+
+def _text_problem(name: str, value: object) -> str:
+    if not isinstance(value, str) or not value:
+        return "must be a text that is not empty"
+    if name == "id" and not _ID_RE.fullmatch(value):
+        return "must look like PACK-AREA-001"
+    if name == "review" and not _is_iso_date(value):
+        return "must be a date such as 2027-06-30"
+    return ""
+
+
+def _field_problem(name: str, value: object) -> str:
+    if name in _TEXT_FIELDS:
+        return _text_problem(name, value)
+    if name not in _VALUE_FIELDS:
+        return "is not a known field"
+    if not _is_scalar_or_text_list(value):
+        return "must be a text, a number, a boolean, or a list of texts"
+    return ""
+
+
+def _entry_problems(entry: dict[str, object]) -> list[str]:
+    """Return ``field problem`` texts for one entry, without the values."""
+    problems = [f".{name} is missing" for name in _REQUIRED_FIELDS if name not in entry]
+    if "key" not in entry:
+        problems += [f".{name} needs a key" for name in _VALUE_FIELDS if name in entry]
+    for name, value in entry.items():
+        problem = _field_problem(name, value)
+        if problem:
+            problems.append(f".{name} {problem}")
+    return problems
+
+
+def _check_entries(entries: list[dict[str, object]], path: Path) -> None:
+    """Refuse entries that the tracker would refuse, before a token is requested."""
+    problems = [
+        f"deviations[{index}]{problem}"
+        for index, entry in enumerate(entries)
+        for problem in _entry_problems(entry)
+    ]
+    if problems:
+        msg = f"{path}: {'; '.join(problems)}"
+        raise ValueError(msg)
+
+
+def _parse_yaml(text: str, path: Path) -> object:
+    """Parse YAML, and name only the position of an error."""
+    try:
+        parsed: object = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        mark = exc.problem_mark if isinstance(exc, yaml.MarkedYAMLError) else None
+        where = f" (line {mark.line + 1}, column {mark.column + 1})" if mark else ""
+        msg = f"{path}: invalid YAML{where}"
+        raise ValueError(msg) from exc
+    return parsed
 
 
 def _extract_deviation_entries(parsed: object, path: Path) -> list[dict[str, object]]:
@@ -75,8 +153,21 @@ def load_deviations(path: Path) -> tuple[list[dict[str, object]], str]:
 
     raw_bytes = path.read_bytes()
     digest = hashlib.sha256(raw_bytes).hexdigest()
-    parsed: object = yaml.safe_load(raw_bytes.decode("utf-8"))
-    return _extract_deviation_entries(parsed, path), digest
+    entries = _extract_deviation_entries(_parse_yaml(raw_bytes.decode("utf-8"), path), path)
+    _check_entries(entries, path)
+    return entries, digest
+
+
+def normalize_guardrails_path(path: str) -> str:
+    """Remove trailing slashes from the submodule path.
+
+    Args:
+        path (str): Value of the ``guardrails-path`` input.
+
+    Returns:
+        str: The path, or ``docs/guardrails`` when nothing is left.
+    """
+    return path.strip().rstrip("/") or DEFAULT_GUARDRAILS_PATH
 
 
 def parse_git_ls_tree(output: str) -> str | None:

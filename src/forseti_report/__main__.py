@@ -12,14 +12,22 @@ from pathlib import Path
 import httpx
 
 from forseti_report.client import (
+    AccessToken,
     OidcRequest,
     PostOptions,
     ReportError,
     escape_annotation,
     fetch_oidc_token,
     post_report,
+    single_line,
+    url_origin,
 )
-from forseti_report.payload import build_payload, load_deviations, resolve_gitlink
+from forseti_report.payload import (
+    build_payload,
+    load_deviations,
+    normalize_guardrails_path,
+    resolve_gitlink,
+)
 from forseti_report.summary import (
     format_failure_summary,
     format_success_summary,
@@ -55,6 +63,7 @@ class ActionConfig:
         fail_on_error (bool): Whether failures return exit code 1.
         timeout_seconds (float): HTTP timeout in seconds.
         summary_path (Path | None): Optional ``GITHUB_STEP_SUMMARY`` file path.
+        access (AccessToken): Optional Cloudflare Access service token.
     """
 
     url: str
@@ -63,6 +72,7 @@ class ActionConfig:
     fail_on_error: bool
     timeout_seconds: float
     summary_path: Path | None
+    access: AccessToken
 
 
 @dataclass(frozen=True)
@@ -101,7 +111,7 @@ def config_from_env(env: Mapping[str, str], repo_root: Path | None = None) -> Ac
         msg = "FORSETI_INPUT_URL is required"
         raise ReportError(msg)
 
-    audience = env.get("FORSETI_INPUT_AUDIENCE", "").strip() or url
+    audience = env.get("FORSETI_INPUT_AUDIENCE", "").strip() or url_origin(url)
     dev_raw = env.get("FORSETI_INPUT_DEVIATIONS_FILE", "docs/guardrail-deviations.yml").strip()
     dev_path = Path(dev_raw)
     if not dev_path.is_absolute():
@@ -128,13 +138,28 @@ def config_from_env(env: Mapping[str, str], repo_root: Path | None = None) -> Ac
         target=RepoTarget(
             repo_root=root,
             deviations_file=dev_path,
-            guardrails_path=env.get("FORSETI_INPUT_GUARDRAILS_PATH", "docs/guardrails").strip(),
+            guardrails_path=normalize_guardrails_path(env.get("FORSETI_INPUT_GUARDRAILS_PATH", "")),
             guardrails_commit=env.get("FORSETI_GUARDRAILS_COMMIT", "").strip(),
         ),
         fail_on_error=env.get("FORSETI_INPUT_FAIL_ON_ERROR", "false").strip().lower() == "true",
         timeout_seconds=timeout,
         summary_path=Path(summary_raw) if summary_raw else None,
+        access=AccessToken(
+            client_id=env.get("FORSETI_INPUT_CF_ACCESS_CLIENT_ID", "").strip(),
+            client_secret=env.get("FORSETI_INPUT_CF_ACCESS_CLIENT_SECRET", "").strip(),
+        ),
     )
+
+
+def _announce_access(access: AccessToken, stdout: Callable[[str], None]) -> None:
+    """Mask the Access secret, and warn about half a service token."""
+    if access.client_secret:
+        stdout(f"::add-mask::{access.client_secret}")
+    if bool(access.client_id) != bool(access.client_secret):
+        stdout(
+            "::warning::cf_access_client_id and cf_access_client_secret work only together; "
+            "no Cloudflare Access header was sent"
+        )
 
 
 def _execute(cfg: ActionConfig, client: httpx.Client, deps: RuntimeDeps) -> int:
@@ -142,6 +167,7 @@ def _execute(cfg: ActionConfig, client: httpx.Client, deps: RuntimeDeps) -> int:
         msg = "ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN are required"
         raise ReportError(msg)
 
+    _announce_access(cfg.access, deps.stdout)
     deviations, sha256_hex = load_deviations(cfg.target.deviations_file)
     gr_commit = resolve_gitlink(
         cfg.target.repo_root,
@@ -169,11 +195,13 @@ def _execute(cfg: ActionConfig, client: httpx.Client, deps: RuntimeDeps) -> int:
         token_provider=mint_token,
         payload=payload,
         client=client,
-        options=PostOptions(timeout_seconds=cfg.timeout_seconds, sleeper=deps.sleeper),
+        options=PostOptions(
+            timeout_seconds=cfg.timeout_seconds, sleeper=deps.sleeper, access=cfg.access
+        ),
     )
     write_step_summary(cfg.summary_path, format_success_summary(response, len(deviations)))
     deps.stdout(
-        escape_annotation(
+        single_line(
             f"Forseti report submitted: status={response.status} "
             f"http={response.status_code} report_id={response.report_id}"
         )
@@ -210,7 +238,7 @@ def run_report(
             return _execute(cfg, runtime.client, runtime)
         with httpx.Client() as owned_client:
             return _execute(cfg, owned_client, runtime)
-    except (ReportError, ValueError, OSError) as exc:
+    except (ReportError, ValueError, OSError, httpx.InvalidURL) as exc:
         message = str(exc)
         write_step_summary(summary_path, format_failure_summary(message))
         annotation = escape_annotation(message)

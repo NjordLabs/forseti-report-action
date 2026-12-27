@@ -77,4 +77,5 @@ def test_rate_limit_is_retried_with_bounded_retry_after(
     server = SingleUseForseti(lambda _r: httpx.Response(429, headers=headers))
     code, lines, delays = _run(tmp_path, server)
     assert code == 0, lines
-    assert delays == [expected]
+    assert len(delays) == 1
+    assert expected <= delays[0] <= expected + 1.0

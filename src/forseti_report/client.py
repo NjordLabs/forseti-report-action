@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
-from urllib.parse import urlencode, urlparse, urlunparse
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC
+from email.utils import parsedate_to_datetime
+from secrets import SystemRandom
+from urllib.parse import SplitResult, urlencode, urlsplit, urlunsplit
 
 import httpx
 
 # Longest wait accepted from a Retry-After header, so a job cannot stall on it.
 MAX_RETRY_AFTER_SECONDS = 60.0
+
+# Longest part of a tracker answer that is repeated in a log line.
+MAX_REASON_CHARS = 300
+
+_INGEST_PATH = "/api/v1/reports"
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 _load_json: Callable[[str], object] = json.loads
 
@@ -36,20 +45,53 @@ class OidcRequest:
 
 
 @dataclass(frozen=True)
+class AccessToken:
+    """Cloudflare Access service token for a tracker behind Access.
+
+    Attributes:
+        client_id (str): Client ID of the service token.
+        client_secret (str): Client secret. It is not part of ``repr``.
+    """
+
+    client_id: str = ""
+    client_secret: str = field(default="", repr=False)
+
+    def headers(self) -> dict[str, str]:
+        """Return the Access headers.
+
+        Returns:
+            dict[str, str]: Both headers, or an empty mapping when one value is missing.
+        """
+        if not self.client_id or not self.client_secret:
+            return {}
+        return {
+            "CF-Access-Client-Id": self.client_id,
+            "CF-Access-Client-Secret": self.client_secret,
+        }
+
+
+@dataclass(frozen=True)
 class PostOptions:
-    """Timeout and retry policy for report submission.
+    """Transport settings and retry policy for report submission.
 
     Attributes:
         timeout_seconds (float): HTTP request timeout in seconds.
         max_retries (int): Retry attempts after an initial failure.
         base_delay_seconds (float): Base exponential backoff delay in seconds.
         sleeper (Callable[[float], None]): Injectable sleep callable for hermetic testing.
+        jitter (Callable[[], float]): Returns a share, from 0 to 1, of the base delay that is
+            added to every wait, so jobs that failed together do not retry together.
+        clock (Callable[[], float]): Returns the current time as a POSIX timestamp.
+        access (AccessToken): Cloudflare Access service token. Empty sends no Access header.
     """
 
     timeout_seconds: float = 20.0
     max_retries: int = 3
     base_delay_seconds: float = 1.0
     sleeper: Callable[[float], None] = time.sleep
+    jitter: Callable[[], float] = SystemRandom().random
+    clock: Callable[[], float] = time.time
+    access: AccessToken = AccessToken()
 
 
 @dataclass(frozen=True)
@@ -81,6 +123,18 @@ def escape_annotation(message: str) -> str:
     return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
+def single_line(text: str) -> str:
+    """Join a text to one line, so no part of it can start a workflow command.
+
+    Args:
+        text (str): Text that may come from a server.
+
+    Returns:
+        str: The words of the text with one space between them.
+    """
+    return " ".join(text.split())
+
+
 def _decode_json_object(raw: bytes) -> dict[str, object]:
     if not raw:
         return {}
@@ -93,6 +147,18 @@ def _decode_json_object(raw: bytes) -> dict[str, object]:
     return {str(k): v for k, v in decoded.items()}
 
 
+def _split_url(url: str) -> SplitResult:
+    """Split a tracker URL, and refuse one that would send a token without TLS."""
+    parsed = urlsplit(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        msg = f"invalid Forseti URL: {url!r}"
+        raise ReportError(msg)
+    if parsed.scheme == "http" and parsed.hostname not in _LOOPBACK_HOSTS:
+        msg = "the Forseti URL must use https (http is only for localhost, 127.0.0.1 and ::1)"
+        raise ReportError(msg)
+    return parsed
+
+
 def normalize_ingest_url(url: str) -> str:
     """Normalize a base or endpoint URL to the Forseti ingest route.
 
@@ -101,18 +167,29 @@ def normalize_ingest_url(url: str) -> str:
 
     Returns:
         str: Normalized ingest endpoint URL.
-
-    Raises:
-        ReportError: If the URL lacks an http/https scheme or host.
     """
-    parsed = urlparse(url.strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        msg = f"invalid Forseti URL: {url!r}"
-        raise ReportError(msg)
+    parsed = _split_url(url)
     path = parsed.path.rstrip("/")
-    if not path.endswith("/api/v1/reports"):
-        path = f"{path}/api/v1/reports"
-    return urlunparse(parsed._replace(path=path))
+    if not path.endswith(_INGEST_PATH):
+        path = f"{path}{_INGEST_PATH}"
+    return urlunsplit(parsed._replace(path=path))
+
+
+def url_origin(url: str) -> str:
+    """Return ``scheme://host[:port]``, the default OIDC audience.
+
+    Args:
+        url (str): Base Forseti URL or full ``/api/v1/reports`` URL.
+
+    Returns:
+        str: Origin in lower case, without credentials, path, or query.
+    """
+    parsed = _split_url(url)
+    host = parsed.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    port = "" if parsed.port is None else f":{parsed.port}"
+    return f"{parsed.scheme}://{host}{port}"
 
 
 def fetch_oidc_token(
@@ -165,14 +242,27 @@ def fetch_oidc_token(
     return token
 
 
+def _count(value: object) -> int | None:
+    """Return a finding count, or ``None`` for a value that is not one."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        return int(value)
+    return None
+
+
 def _parse_report_response(resp: httpx.Response) -> ReportResponse:
+    """Read an accepted answer. The report is stored, so nothing here may fail."""
     body = _decode_json_object(resp.content)
     raw_summary = body.get("findings_summary")
     summary: dict[str, int] = {}
     if isinstance(raw_summary, dict):
         for key, value in raw_summary.items():
-            if isinstance(value, (int, float, str)):
-                summary[str(key)] = int(value)
+            count = _count(value)
+            if count is not None:
+                summary[str(key)] = count
     return ReportResponse(
         status_code=resp.status_code,
         report_id=str(body.get("report_id", "")),
@@ -181,43 +271,69 @@ def _parse_report_response(resp: httpx.Response) -> ReportResponse:
     )
 
 
+def _retry_after_seconds(header: str, now: float) -> float | None:
+    """Return the wait of a ``Retry-After`` header, or ``None`` when it is not valid."""
+    value = header.strip()
+    if value.isascii() and value.isdigit():
+        return float(value)
+    try:
+        moment = parsedate_to_datetime(value)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return max(moment.timestamp() - now, 0.0)
+
+
 def _retry_delay(attempt: int, options: PostOptions, response: httpx.Response | None) -> float:
-    """Return the backoff delay, or a capped ``Retry-After`` value in seconds."""
-    backoff = options.base_delay_seconds * float(1 << attempt)
-    if response is None or "Retry-After" not in response.headers:
-        return backoff
-    header = response.headers["Retry-After"].strip()
-    if not header.isascii() or not header.isdigit():
-        return backoff
-    return min(float(header), MAX_RETRY_AFTER_SECONDS)
+    """Return the backoff delay or a capped ``Retry-After`` value, plus jitter."""
+    wait = options.base_delay_seconds * float(1 << attempt)
+    if response is not None and "Retry-After" in response.headers:
+        asked = _retry_after_seconds(response.headers["Retry-After"], options.clock())
+        if asked is not None:
+            wait = min(asked, MAX_RETRY_AFTER_SECONDS)
+    return wait + options.jitter() * options.base_delay_seconds
+
+
+def _reason(resp: httpx.Response, secrets: tuple[str, ...]) -> str:
+    """Return the problem code and detail of a refusal, on one line and without secrets."""
+    body = _decode_json_object(resp.content)
+    detail = body.get("detail") or body.get("title")
+    if isinstance(detail, (dict, list)):
+        detail = json.dumps(detail)
+    text = single_line(": ".join(str(part) for part in (body.get("code"), detail) if part))
+    for secret in filter(None, secrets):
+        text = text.replace(secret, "***")
+    return f": {text[:MAX_REASON_CHARS]}" if text else ""
 
 
 def _send_once(
     endpoint: str,
     content: bytes,
-    token: str,
+    headers: Mapping[str, str],
     client: httpx.Client,
     timeout_seconds: float,
 ) -> tuple[httpx.Response | None, str]:
     """Send one attempt and return ``(response, retryable_error)``."""
     try:
-        resp = client.post(
-            endpoint,
-            content=content,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-            },
-            timeout=timeout_seconds,
-        )
+        resp = client.post(endpoint, content=content, headers=headers, timeout=timeout_seconds)
     except httpx.HTTPError as exc:
         return None, f"network error ({exc.__class__.__name__})"
     if 200 <= resp.status_code < 300:
         return resp, ""
-    if 400 <= resp.status_code < 500 and resp.status_code != 429:
-        msg = f"Forseti ingest rejected report with HTTP {resp.status_code}"
+    if 300 <= resp.status_code < 400:
+        msg = (
+            f"Forseti ingest answered with a redirect (HTTP {resp.status_code}); "
+            "check the URL, and the Access inputs when a login page protects it"
+        )
         raise ReportError(msg)
+    if 400 <= resp.status_code < 500 and resp.status_code != 429:
+        secrets = (
+            headers["Authorization"].removeprefix("Bearer "),
+            headers.get("CF-Access-Client-Secret", ""),
+        )
+        msg = f"Forseti ingest rejected report with HTTP {resp.status_code}"
+        raise ReportError(f"{msg}{_reason(resp, secrets)}")
     return resp, f"HTTP {resp.status_code}"
 
 
@@ -252,11 +368,16 @@ def post_report(
     endpoint = normalize_ingest_url(url)
     content = json.dumps(payload).encode("utf-8")
 
+    base_headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        **opts.access.headers(),
+    }
+
     last_error = "unknown error"
     for attempt in range(opts.max_retries + 1):
-        resp, last_error = _send_once(
-            endpoint, content, token_provider(), client, opts.timeout_seconds
-        )
+        headers = {**base_headers, "Authorization": f"Bearer {token_provider()}"}
+        resp, last_error = _send_once(endpoint, content, headers, client, opts.timeout_seconds)
         if resp is not None and not last_error:
             return _parse_report_response(resp)
         if attempt < opts.max_retries:
