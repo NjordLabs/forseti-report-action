@@ -1,6 +1,6 @@
 # Opt-in tag-time guardrails deviation reporter (GS-REPORT-001, REL-PUB-007).
 # Seeded into .github/workflows/guardrails-report.yml via `sync-templates.sh --with-report`.
-# Pin is forseti-report-action v1.0.2. Non-blocking by default (fail-on-error: false).
+# Pin is forseti-report-action v1.1.0. Non-blocking by default (fail-on-error: false).
 # Skips cleanly with a notice when repository/org variable FORSETI_URL is unset.
 name: guardrails-report
 
@@ -37,6 +37,6 @@ jobs:
 
       - name: Report deviations to Forseti
         if: vars.FORSETI_URL != ''
-        uses: pirlruc/forseti-report-action@16a956b498f80fc4422df17405becb3ab3de31c9 # v1.0.2
+        uses: NjordLabs/forseti-report-action@ad4d563d73c969f5cf8e6a395e0d9fa7f53caad3 # v1.1.0
         with:
           url: ${{ vars.FORSETI_URL }}

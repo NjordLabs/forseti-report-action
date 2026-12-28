@@ -367,3 +367,41 @@ milestones:
               - The LICENSE text equals the published Apache-2.0 text
             guardrail_refs:
               - SC-LIC-004
+      - id: FRA-MOVE-001
+        status: done
+        title: Move the action to NjordLabs
+        decision: >-
+          In the context of an action that other organizations use, facing an
+          owner that is a personal account, we decided to move the repository to
+          NjordLabs and to change every reference in one pull request, to achieve
+          one owner for the public tools, accepting that each consumer changes
+          its uses reference.
+        overview:
+          problem: >-
+            The documentation, the workflows, and the consumers name the old
+            owner. GitHub does not promise to redirect a uses reference.
+          goal: >-
+            Every reference in this repository names NjordLabs, and the CI of
+            the moved repository is green.
+        acceptance_criteria:
+          - No reference to the old owner of this repository is left, except in the changelog, the closed issues, and the schema identifier
+          - The CI run after the transfer is green
+          - Each known consumer has an issue for the new owner
+        guardrail_refs:
+          - CI-001
+          - REL-PUB-007
+        tasks:
+          - id: FRA-MOVE-001-T1
+            status: done
+            title: Change the owner in the references
+            instructions:
+              files:
+                - .github/workflows/ci.yml
+                - .github/workflows/guardrails-report.yml
+                - README.md
+                - docs/ai-agent-handoff.md
+            verification:
+              - sh scripts/check-ci-local.sh
+              - A report workflow that names the new owner starts on a tag after the transfer
+            guardrail_refs:
+              - CI-001

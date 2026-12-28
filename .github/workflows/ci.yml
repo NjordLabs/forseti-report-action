@@ -26,6 +26,8 @@ jobs:
       pull-requests: write
     uses: pirlruc/pydevops/.github/workflows/python-quality.yml@c062711dfefb96233b34f7ed4cd115f080213a96 # 4.1.0
     with:
+      # The images of the jobs are private packages of the pirlruc account. The token of this repository cannot read them.
+      container_username: pirlruc
       strictness_level: High
       docstring_format: Google
       enable_dast: false
@@ -38,6 +40,8 @@ jobs:
       devops_repository: pirlruc/pydevops
       devops_ref: c062711dfefb96233b34f7ed4cd115f080213a96
       app_install_command: uv sync --frozen --all-groups
+    secrets:
+      container_token: ${{ secrets.GHCR_READ_TOKEN }}
 
   docs:
     permissions:
@@ -65,7 +69,7 @@ jobs:
       pinned_link_lint: true
       run_hygiene: true
       hygiene_owners: pirlruc,NjordLabs,NidavellirMetal
-      hygiene_allowed_repos: pirlruc/forseti-report-action,pirlruc/forseti-api,pirlruc/forseti-web,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
+      hygiene_allowed_repos: NjordLabs/forseti-report-action,NidavellirMetal/forseti-api,NidavellirMetal/forseti-web,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
       scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
 
   pins:
@@ -83,8 +87,12 @@ jobs:
       packages: read
     uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
+      # The job image is a private package of the pirlruc account. The token of this repository cannot read it.
+      container_username: pirlruc
       blocking: true
       scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
+    secrets:
+      container_token: ${{ secrets.GHCR_READ_TOKEN }}
 
   suppressions:
     permissions:
