@@ -55,6 +55,7 @@ sh scripts/check-ci-local.sh
 
 ## Suggested next work
 
+- `FRA-SCAF-001` and `FRA-LINK-001`: small open tasks from the review of 2026-12-24.
 - Consumer adoption via the scaffold `--with-report` option after the tracker has a public ingest address.
 
 *Last updated: 2026-12-28 — owner references for `FRA-MOVE-001`.*
