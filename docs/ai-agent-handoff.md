@@ -2,7 +2,7 @@
 
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Last agent focus:** Pins, new gates, and hardening (`PYDEVOPS-001`, `FRA-ACTION-004`) for `v1.1.0`.
 
 ---
@@ -29,7 +29,7 @@ Public composite GitHub Action (`pirlruc/forseti-report-action`) that reports a 
 | `FRA-ACTION-002` (`v1.0.1`) | code done (PR #10, `7958039`); release run 49632480712 failed, so the release has no signed assets |
 | `FRA-ACTION-003` (`v1.0.2`) | done, signed release |
 | `PYDEVOPS-001` | done |
-| `FRA-ACTION-004` (`v1.1.0`) | code done; tag pushed after merge |
+| `FRA-ACTION-004` (`v1.1.0`) | done, signed release |
 
 ## Verification
 
@@ -52,6 +52,7 @@ sh scripts/check-ci-local.sh
 
 ## Suggested next work
 
+- `FRA-SCAF-001` and `FRA-LINK-001`: small open tasks from the review of 2026-12-24.
 - Consumer adoption via the scaffold `--with-report` option after the tracker has a public ingest address.
 
-*Last updated: 2026-12-27 — pins and gates for `FRA-ACTION-004`.*
+*Last updated: 2026-12-28 — open tasks from the review.*

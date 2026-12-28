@@ -7,6 +7,29 @@
 
 milestones:
   - name: Continuous improvement
+    tasks:
+      - id: FRA-SCAF-001
+        title: Record the scaffold archetype and add the agent roles
+        instructions:
+          files:
+            - .github/scaffold-archetype
+            - .cursor/agents/
+            - .claude/agents/
+        verification:
+          - bash .github/scaffold/scripts/sync-templates.sh --archetype library
+          - scripts/check_suppressions.py and scripts/lint-doc-links.py keep their typed argument classes after the sync
+          - sh scripts/check-ci-local.sh
+      - id: FRA-LINK-001
+        title: Refuse links that are right only from the root of the repository
+        instructions:
+          files:
+            - scripts/lint-doc-links.py
+        verification:
+          - The link check fails for a file in docs/ that links to docs/issues.yml. GitHub shows a 404 for this link, and today the check passes
+          - The change starts in pirlruc/methodologies and comes back with a scaffold sync, because the script is vendored
+          - sh scripts/check-ci-local.sh
+        guardrail_refs:
+          - DOC-LINT-001
     epics:
       - id: FRA-ACTION-001
         status: done
