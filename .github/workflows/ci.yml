@@ -65,7 +65,7 @@ jobs:
       pinned_link_lint: true
       run_hygiene: true
       hygiene_owners: pirlruc,NjordLabs,NidavellirMetal
-      hygiene_allowed_repos: pirlruc/forseti-report-action,pirlruc/forseti-api,pirlruc/forseti-web,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
+      hygiene_allowed_repos: NjordLabs/forseti-report-action,NidavellirMetal/forseti-api,NidavellirMetal/forseti-web,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
       scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
 
   pins:

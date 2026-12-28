@@ -31,10 +31,12 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           persist-credentials: false
-      - uses: pirlruc/forseti-report-action@<sha> # v1.0.2
+      - uses: NjordLabs/forseti-report-action@ad4d563d73c969f5cf8e6a395e0d9fa7f53caad3 # v1.1.0
         with:
           url: ${{ vars.FORSETI_URL }}
 ```
+
+The repository moved from `pirlruc` to `NjordLabs`. Change the owner in your workflow. GitHub does not promise to redirect a `uses:` reference.
 
 ## Inputs
 

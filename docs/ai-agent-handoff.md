@@ -2,14 +2,14 @@
 
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
-**Last updated:** 2026-12-27
-**Last agent focus:** Pins, new gates, and hardening (`PYDEVOPS-001`, `FRA-ACTION-004`) for `v1.1.0`.
+**Last updated:** 2026-12-28
+**Last agent focus:** Move of the repository to `NjordLabs` (`FRA-MOVE-001`).
 
 ---
 
 ## What this repo is
 
-Public composite GitHub Action (`pirlruc/forseti-report-action`) that reports a repository's `docs/guardrail-deviations.yml` to Forseti at tag time using GitHub Actions OIDC (`REL-PUB-007`).
+Public composite GitHub Action (`NjordLabs/forseti-report-action`) that reports a repository's `docs/guardrail-deviations.yml` to Forseti at tag time using GitHub Actions OIDC (`REL-PUB-007`).
 
 **Visibility rule:** This repository is **public**. NEVER commit real exported index artifacts, guardrail text, or rationale here. Only JSON schemas, guardrail IDs, and synthetic test data are allowed.
 
@@ -29,7 +29,8 @@ Public composite GitHub Action (`pirlruc/forseti-report-action`) that reports a 
 | `FRA-ACTION-002` (`v1.0.1`) | code done (PR #10, `7958039`); release run 49632480712 failed, so the release has no signed assets |
 | `FRA-ACTION-003` (`v1.0.2`) | done, signed release |
 | `PYDEVOPS-001` | done |
-| `FRA-ACTION-004` (`v1.1.0`) | code done; tag pushed after merge |
+| `FRA-ACTION-004` (`v1.1.0`) | done, signed release |
+| `FRA-MOVE-001` | references changed; needs the transfer to `NjordLabs` |
 
 ## Verification
 
@@ -48,10 +49,12 @@ sh scripts/check-ci-local.sh
 - The tracker accepts each OIDC token once. Mint a new token for every attempt.
 - `src/` cannot import `subprocess`: the quality job allows no bandit finding. `action.yml` runs `git ls-tree` and passes the commit on.
 - The runtime keeps the hash-locked `uv` environment. The deviations file needs a YAML parser, and Python has none in its standard library.
+- The `$id` in `schema/report-v1.schema.json` keeps the owner `pirlruc`. It is an identifier that the tracker shares, not a link.
+- The shared workflows stay on `pirlruc/*devops`. A signed asset of `v1.1.0` or earlier names `pirlruc/forseti-report-action` in its attestation.
 - `json.loads` is typed through `Callable[[str], object]` to stay under the `pydevops` Any-density gate.
 
 ## Suggested next work
 
 - Consumer adoption via the scaffold `--with-report` option after the tracker has a public ingest address.
 
-*Last updated: 2026-12-27 — pins and gates for `FRA-ACTION-004`.*
+*Last updated: 2026-12-28 — owner references for `FRA-MOVE-001`.*
