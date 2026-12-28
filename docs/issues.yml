@@ -368,6 +368,7 @@ milestones:
             guardrail_refs:
               - SC-LIC-004
       - id: FRA-MOVE-001
+        status: done
         title: Move the action to NjordLabs
         decision: >-
           In the context of an action that other organizations use, facing an
@@ -391,6 +392,7 @@ milestones:
           - REL-PUB-007
         tasks:
           - id: FRA-MOVE-001-T1
+            status: done
             title: Change the owner in the references
             instructions:
               files:
@@ -400,6 +402,6 @@ milestones:
                 - docs/ai-agent-handoff.md
             verification:
               - sh scripts/check-ci-local.sh
-              - The report workflow starts on a tag after the transfer
+              - A report workflow that names the new owner starts on a tag after the transfer
             guardrail_refs:
               - CI-001

@@ -30,7 +30,7 @@ Public composite GitHub Action (`NjordLabs/forseti-report-action`) that reports 
 | `FRA-ACTION-003` (`v1.0.2`) | done, signed release |
 | `PYDEVOPS-001` | done |
 | `FRA-ACTION-004` (`v1.1.0`) | done, signed release |
-| `FRA-MOVE-001` | references changed; needs the transfer to `NjordLabs` |
+| `FRA-MOVE-001` | done. The report job of `forseti-api` `v0.4.2` loaded the action from `NjordLabs` |
 
 ## Verification
 
@@ -52,6 +52,7 @@ sh scripts/check-ci-local.sh
 - `python-quality` and `secrets-sast` run in private images under `ghcr.io/pirlruc`. They need the secret `GHCR_READ_TOKEN` (a second copy is for Dependabot) and `container_username: pirlruc`, because the token of a repository in another account cannot read those packages.
 - The `$id` in `schema/report-v1.schema.json` keeps the owner `pirlruc`. It is an identifier that the tracker shares, not a link.
 - The shared workflows stay on `pirlruc/*devops`. A signed asset of `v1.1.0` or earlier names `pirlruc/forseti-report-action` in its attestation.
+- The files of a release are signed by a workflow of `pirlruc/commondevops`. Since the move, `gh attestation verify` needs `--signer-repo pirlruc/commondevops`.
 - `json.loads` is typed through `Callable[[str], object]` to stay under the `pydevops` Any-density gate.
 
 ## Suggested next work
