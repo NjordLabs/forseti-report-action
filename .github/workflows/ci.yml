@@ -26,6 +26,8 @@ jobs:
       pull-requests: write
     uses: pirlruc/pydevops/.github/workflows/python-quality.yml@c062711dfefb96233b34f7ed4cd115f080213a96 # 4.1.0
     with:
+      # The images of the jobs are private packages of the pirlruc account. The token of this repository cannot read them.
+      container_username: pirlruc
       strictness_level: High
       docstring_format: Google
       enable_dast: false
@@ -38,6 +40,8 @@ jobs:
       devops_repository: pirlruc/pydevops
       devops_ref: c062711dfefb96233b34f7ed4cd115f080213a96
       app_install_command: uv sync --frozen --all-groups
+    secrets:
+      container_token: ${{ secrets.GHCR_READ_TOKEN }}
 
   docs:
     permissions:
