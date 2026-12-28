@@ -49,6 +49,7 @@ sh scripts/check-ci-local.sh
 - The tracker accepts each OIDC token once. Mint a new token for every attempt.
 - `src/` cannot import `subprocess`: the quality job allows no bandit finding. `action.yml` runs `git ls-tree` and passes the commit on.
 - The runtime keeps the hash-locked `uv` environment. The deviations file needs a YAML parser, and Python has none in its standard library.
+- `secrets-sast` runs in a private image under `ghcr.io/pirlruc`. It needs the secret `GHCR_READ_TOKEN` and `container_username: pirlruc`, because the token of a repository in another account cannot read that package.
 - The `$id` in `schema/report-v1.schema.json` keeps the owner `pirlruc`. It is an identifier that the tracker shares, not a link.
 - The shared workflows stay on `pirlruc/*devops`. A signed asset of `v1.1.0` or earlier names `pirlruc/forseti-report-action` in its attestation.
 - `json.loads` is typed through `Callable[[str], object]` to stay under the `pydevops` Any-density gate.

@@ -83,8 +83,12 @@ jobs:
       packages: read
     uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
+      # The job image is a private package of the pirlruc account. The token of this repository cannot read it.
+      container_username: pirlruc
       blocking: true
       scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341
+    secrets:
+      container_token: ${{ secrets.GHCR_READ_TOKEN }}
 
   suppressions:
     permissions:
